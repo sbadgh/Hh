@@ -1,0 +1,1154 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لعبة السلم والثعبان اللغوية - المعلمة بدرية حكمي</title>
+    <!-- تحميل مكتبة Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- تحميل خط Tajawal العربي الأنيق -->
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    <!-- تحميل أيقونات FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- تحميل مكتبة Tone.js للمؤثرات الصوتية -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 50%, #fef3c7 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* حاوية لوحة اللعب */
+        .board-container {
+            position: relative;
+            width: 100%;
+            max-width: 540px;
+            aspect-ratio: 1 / 1;
+            background: #ffffff;
+            border-radius: 24px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.12), 0 10px 10px -5px rgba(0, 0, 0, 0.05);
+            border: 6px solid #2563eb;
+            overflow: hidden;
+        }
+
+        /* شبكة المربعات 6x6 */
+        .board-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            grid-template-rows: repeat(6, 1fr);
+            width: 100%;
+            height: 100%;
+        }
+
+        .cell {
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 4px;
+            position: relative;
+            font-weight: 800;
+            user-select: none;
+            transition: background-color 0.3s;
+        }
+
+        /* طبقة SVG للسلالم والثعابين */
+        #svg-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* بيدق اللاعب */
+        .player-token {
+            position: absolute;
+            width: 12%;
+            height: 12%;
+            z-index: 20;
+            transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.45));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+        }
+
+        /* حركة اهتزاز عند الثعبان */
+        @keyframes shakeBoard {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-8px) rotate(-1deg); }
+            40% { transform: translateX(8px) rotate(1deg); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+        }
+        .shake-effect {
+            animation: shakeBoard 0.5s ease-in-out;
+        }
+
+        /* حركة قفز للبيدق */
+        @keyframes tokenHop {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); }
+            50% { transform: translate(-50%, -85%) scale(1.25); }
+        }
+        .token-hopping {
+            animation: tokenHop 0.25s ease-out;
+        }
+
+        /* إشعار عائم فوق اللوحة */
+        @keyframes floatUpFade {
+            0% { opacity: 0; transform: translate(-50%, 10px) scale(0.8); }
+            20% { opacity: 1; transform: translate(-50%, 0) scale(1.05); }
+            80% { opacity: 1; transform: translate(-50%, -15px) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -30px) scale(0.9); }
+        }
+        .floating-toast {
+            position: absolute;
+            top: 45%;
+            left: 50%;
+            z-index: 40;
+            pointer-events: none;
+            animation: floatUpFade 1.8s forwards ease-out;
+        }
+
+        /* حركة النرد */
+        @keyframes rollDice {
+            0% { transform: rotate(0deg) scale(1); }
+            25% { transform: rotate(90deg) scale(1.15); }
+            50% { transform: rotate(180deg) scale(0.95); }
+            75% { transform: rotate(270deg) scale(1.15); }
+            100% { transform: rotate(360deg) scale(1); }
+        }
+        .dice-rolling {
+            animation: rollDice 0.5s ease-in-out infinite;
+        }
+
+        /* أزرار اللعبة */
+        .btn-game {
+            background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+            box-shadow: 0 4px 0 #1d4ed8, 0 8px 15px rgba(37, 99, 235, 0.3);
+            transition: all 0.15s ease;
+        }
+        .btn-game:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 0px 0 #1d4ed8, 0 4px 8px rgba(37, 99, 235, 0.3);
+        }
+        .btn-game:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-option {
+            transition: all 0.2s ease;
+        }
+        .btn-option:hover:not(:disabled) {
+            transform: translateY(-2px);
+            background-color: #eff6ff;
+            border-color: #3b82f6;
+        }
+    </style>
+</head>
+<body class="flex flex-col justify-between text-slate-800">
+
+    <!-- الشريط العلوي (الهوية والتصميم) -->
+    <header class="bg-white/90 backdrop-blur-md shadow-sm border-b-2 border-blue-200 py-3 px-4 sticky top-0 z-30">
+        <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center text-xl shadow-md">
+                    <i class="fas fa-book-open"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-black text-blue-900 leading-tight">السلم والثعبان اللغوية</h1>
+                    <p class="text-xs text-slate-500 font-medium">تحدي المهارات الإملائية والنحوية</p>
+                </div>
+            </div>
+            
+            <div class="bg-amber-100 border border-amber-300 px-3 py-1.5 rounded-full flex items-center gap-2 shadow-sm">
+                <i class="fas fa-chalkboard-teacher text-amber-600"></i>
+                <span class="text-xs sm:text-sm font-bold text-amber-900">تصميم المعلمة: بدرية حكمي</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="flex-grow flex items-center justify-center p-4">
+        
+        <!-- 1. شاشة البداية وإدخال اسم الطالب ومواجهة الذكاء الاصطناعي -->
+        <div id="start-screen" class="w-full max-w-xl bg-white rounded-3xl shadow-2xl p-6 sm:p-8 border-4 border-blue-100 text-center transform transition-all">
+            <div class="w-20 h-20 bg-gradient-to-tr from-blue-500 to-indigo-600 rounded-full mx-auto flex items-center justify-center shadow-lg mb-3 border-4 border-white">
+                <i class="fas fa-robot text-3xl text-white"></i>
+            </div>
+            
+            <h2 class="text-2xl sm:text-3xl font-black text-slate-800 mb-1">تحدي الذكاء الاصطناعي!</h2>
+            <p class="text-slate-500 mb-6 text-sm sm:text-base">اكتب اسمك واختر شخصيتك لمنافسة المساعد الذكي في اللغة العربية</p>
+            
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6 text-right items-stretch">
+                <!-- بيانات الطالب (اللاعب الأول) -->
+                <div class="bg-blue-50/70 p-4 rounded-2xl border-2 border-blue-200 flex flex-col justify-between">
+                    <div>
+                        <label for="p1-name-input" class="block text-sm font-black text-blue-800 mb-2">
+                            <i class="fas fa-user text-blue-600 ml-1"></i> اسم الطالب البطل:
+                        </label>
+                        <input type="text" id="p1-name-input" placeholder="اكتب اسمك هنا..." 
+                            class="w-full px-3 py-2.5 rounded-xl border-2 border-blue-200 focus:border-blue-500 outline-none text-base font-bold text-slate-800 text-center mb-3 bg-white"
+                            maxlength="25" onkeypress="if(event.key==='Enter') startGame()">
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold text-blue-700 mb-2 text-center">اختر شخصيتك:</p>
+                        <div class="flex justify-center gap-2" id="p1-avatar-selector">
+                            <button type="button" onclick="selectAvatar('🚀', this)" class="p1-avatar-btn ring-2 ring-blue-600 bg-white text-2xl p-2 rounded-xl transition-all shadow-sm">🚀</button>
+                            <button type="button" onclick="selectAvatar('🦁', this)" class="p1-avatar-btn bg-white/60 hover:bg-white text-2xl p-2 rounded-xl transition-all">🦁</button>
+                            <button type="button" onclick="selectAvatar('👑', this)" class="p1-avatar-btn bg-white/60 hover:bg-white text-2xl p-2 rounded-xl transition-all">👑</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- بطاقة المنافس (الذكاء الاصطناعي) -->
+                <div class="bg-purple-50/70 p-4 rounded-2xl border-2 border-purple-200 flex flex-col items-center justify-center text-center">
+                    <span class="text-5xl bg-white w-16 h-16 rounded-2xl flex items-center justify-center shadow-md mb-2 border-2 border-purple-200">🤖</span>
+                    <h3 class="text-base font-black text-purple-900">الذكاء الاصطناعي</h3>
+                    <span class="text-[11px] bg-purple-200 text-purple-800 px-2.5 py-0.5 rounded-full font-bold mt-1">المنافس الذكي</span>
+                    <p class="text-xs text-purple-700/80 mt-2">يلعب ويجيب تلقائياً!</p>
+                </div>
+            </div>
+
+            <p id="name-error" class="text-red-500 text-xs font-bold mb-4 hidden">
+                <i class="fas fa-exclamation-circle"></i> فضلاً اكتب اسمك أولاً لنبدأ المغامرة!
+            </p>
+
+            <button onclick="startGame()" class="btn-game w-full py-4 rounded-2xl text-white font-black text-xl shadow-lg flex items-center justify-center gap-2">
+                <span>ابدأ التحدي الآن</span>
+                <i class="fas fa-play"></i>
+            </button>
+            
+            <div class="mt-5 pt-3 border-t border-slate-100 text-xs text-slate-400 font-semibold">
+                إعداد وتصميم المعلمة: بدرية حكمي
+            </div>
+        </div>
+
+        <!-- 2. شاشة اللعب الرئيسية -->
+        <div id="game-screen" class="hidden w-full max-w-5xl flex flex-col gap-4 items-center">
+            
+            <!-- شريط الأسماء والنتائج في الأعلى بجانب بعضها -->
+            <div class="w-full max-w-4xl grid grid-cols-2 gap-3 sm:gap-4">
+                <!-- بطاقة اللاعب الأول -->
+                <div id="p1-card" class="bg-blue-50 p-3 sm:p-3.5 rounded-2xl border-2 border-blue-400 transition-all shadow-sm">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span id="p1-avatar-display" class="text-2xl sm:text-3xl bg-white w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center shadow-sm shrink-0">🚀</span>
+                            <div class="min-w-0">
+                                <span id="p1-turn-badge" class="inline-block text-[10px] bg-blue-600 text-white px-2 py-0.5 rounded-full font-bold mb-0.5">دورك الآن</span>
+                                <h3 id="p1-name-display" class="text-sm sm:text-base font-black text-slate-800 truncate">اللاعب 1</h3>
+                            </div>
+                        </div>
+                        <div class="text-left shrink-0">
+                            <span class="text-[11px] text-slate-500 block font-bold">المربع: <strong id="p1-pos-display" class="text-blue-700 text-xs sm:text-sm">1</strong>/36</span>
+                            <span class="text-[11px] text-slate-500 block font-bold">النقاط: <strong id="p1-score-display" class="text-emerald-600 text-xs sm:text-sm">0</strong></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- بطاقة اللاعب الثاني (الذكاء الاصطناعي) -->
+                <div id="p2-card" class="bg-slate-50 p-3 sm:p-3.5 rounded-2xl border-2 border-slate-200 opacity-75 transition-all shadow-sm">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span id="p2-avatar-display" class="text-2xl sm:text-3xl bg-white w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center shadow-sm shrink-0">🤖</span>
+                            <div class="min-w-0">
+                                <span id="p2-turn-badge" class="hidden inline-block text-[10px] bg-purple-600 text-white px-2 py-0.5 rounded-full font-bold mb-0.5">دور الذكاء الاصطناعي</span>
+                                <h3 id="p2-name-display" class="text-sm sm:text-base font-black text-slate-800 truncate">الذكاء الاصطناعي</h3>
+                            </div>
+                        </div>
+                        <div class="text-left shrink-0">
+                            <span class="text-[11px] text-slate-500 block font-bold">المربع: <strong id="p2-pos-display" class="text-purple-700 text-xs sm:text-sm">1</strong>/36</span>
+                            <span class="text-[11px] text-slate-500 block font-bold">النقاط: <strong id="p2-score-display" class="text-emerald-600 text-xs sm:text-sm">0</strong></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- منطقة اللوحة والنرد -->
+            <div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+                <!-- لوحة التحكم والنرد -->
+                <div class="lg:col-span-4 bg-white rounded-3xl shadow-xl p-4 sm:p-5 border-2 border-slate-100 flex flex-col justify-between order-2 lg:order-1">
+                    <!-- منطقة النرد التفاعلية -->
+                    <div class="text-center bg-gradient-to-b from-slate-50 to-blue-50/40 p-4 rounded-2xl border-2 border-dashed border-blue-200 relative overflow-hidden">
+                        <div id="dice-box" onclick="if(currentPlayer === 1 && !isRolling) handleRollDice()" title="اضغط لرمي النرد" class="cursor-pointer hover:scale-105 active:scale-95 transition-transform w-20 h-20 mx-auto bg-white rounded-2xl shadow-lg border-2 border-blue-300 flex items-center justify-center text-5xl text-blue-600 mb-3 select-none">
+                            <i class="fas fa-dice-one"></i>
+                        </div>
+                        <p id="status-message" class="text-sm font-bold text-slate-700 mb-3 min-h-[24px]">دورك لرمي النرد!</p>
+                        <button id="roll-btn" onclick="if(currentPlayer === 1 && !isRolling) handleRollDice()" class="btn-game w-full py-3.5 rounded-xl text-white font-black text-lg shadow-md flex items-center justify-center gap-2">
+                            <i class="fas fa-dice"></i>
+                            <span>ارمِ النرد</span>
+                        </button>
+                    </div>
+                    
+                    <div class="mt-4 flex justify-between items-center text-xs text-slate-400">
+                        <button onclick="resetGame()" class="hover:text-red-500 font-bold transition-colors">
+                            <i class="fas fa-redo ml-1"></i> إعادة اللعب
+                        </button>
+                        <button id="sound-toggle" onclick="toggleSound()" class="hover:text-blue-500 font-bold transition-colors">
+                            <i class="fas fa-volume-up"></i> الصوت مفعل
+                        </button>
+                    </div>
+                </div>
+
+                <!-- لوحة السلم والثعبان (العمود الرئيسي) -->
+                <div class="lg:col-span-8 order-1 lg:order-2 flex flex-col items-center">
+                    <div class="board-container" id="board-container">
+                        <!-- الشبكة (36 مربع) -->
+                        <div class="board-grid" id="board-grid"></div>
+                        
+                        <!-- طبقة رسم السلالم والثعابين -->
+                        <svg id="svg-overlay" viewBox="0 0 600 600"></svg>
+                        
+                        <!-- بيادق اللاعبين -->
+                        <div id="p1-token" class="player-token text-3xl sm:text-4xl">🚀</div>
+                        <div id="p2-token" class="player-token text-3xl sm:text-4xl">🤖</div>
+                        
+                        <!-- حاوية الإشعارات العائمة التفاعلية -->
+                        <div id="board-toast-container"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. شاشة الفوز والشهادة -->
+        <div id="win-screen" class="hidden w-full max-w-lg bg-white rounded-3xl shadow-2xl p-6 sm:p-8 border-4 border-amber-400 text-center relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-3 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500"></div>
+            
+            <div id="win-icon-box" class="w-24 h-24 bg-amber-100 text-amber-500 rounded-full mx-auto flex items-center justify-center text-5xl mb-4 shadow-inner border-4 border-amber-200">
+                <i class="fas fa-trophy"></i>
+            </div>
+            
+            <span id="win-badge-text" class="inline-block bg-amber-100 text-amber-800 text-xs font-black px-3 py-1 rounded-full mb-2">شهادة تفوق لغوي</span>
+            <h2 id="win-heading-text" class="text-2xl sm:text-3xl font-black text-slate-800 mb-2">مبارك الفوز يا بطل!</h2>
+            
+            <div id="win-cert-box" class="bg-gradient-to-b from-amber-50 to-white p-5 rounded-2xl border-2 border-amber-200 my-4 shadow-sm">
+                <p id="win-subtitle-text" class="text-slate-600 text-sm mb-1">تُمنح هذه الشهادة للطالب المبدع:</p>
+                <p id="cert-student-name" class="text-2xl font-black text-blue-700 my-2">اسم الطالب</p>
+                <p id="win-desc-text" class="text-slate-600 text-sm">لإتمامه تحدي <strong>السلم والثعبان اللغوية</strong> بنجاح وتفوق</p>
+                <div class="mt-3 pt-3 border-t border-amber-100 flex justify-around text-xs font-bold text-slate-600">
+                    <span>النتيجة: <strong id="cert-score" class="text-emerald-600 text-sm">0</strong> نقطة</span>
+                    <span>المعلمة: <strong class="text-amber-700">بدرية حكمي</strong></span>
+                </div>
+            </div>
+
+            <button onclick="resetGame()" class="btn-game w-full py-3.5 rounded-2xl text-white font-black text-lg shadow-lg flex items-center justify-center gap-2">
+                <i class="fas fa-redo"></i>
+                <span>تحدي جديد</span>
+            </button>
+        </div>
+
+    </main>
+
+    <!-- نافذة السؤال اللغوي (Modal) -->
+    <div id="question-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border-4 border-blue-400 transform transition-all scale-100">
+            <!-- شارة نوع التحدي -->
+            <div id="modal-badge" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-black mb-4 bg-blue-100 text-blue-700">
+                <i class="fas fa-question-circle"></i>
+                <span>سؤال لغوي</span>
+            </div>
+            
+            <h3 id="question-text" class="text-xl sm:text-2xl font-black text-slate-800 mb-6 leading-relaxed">
+                نص السؤال يظهر هنا؟
+            </h3>
+            
+            <div id="options-container" class="space-y-3 mb-4">
+                <!-- الخيارات تضاف ديناميكياً -->
+            </div>
+
+            <!-- رسالة التغذية الراجعة -->
+            <div id="feedback-box" class="hidden p-4 rounded-2xl font-bold text-center text-base mt-4"></div>
+        </div>
+    </div>
+
+    <script>
+        // --- بنك الأسئلة اللغوية (مناسب لمادة لغتي) ---
+        const linguisticQuestions = [
+            {
+                q: "أيٌّ من الكلمات التالية تبدأ بـ (ال) الشمسية؟",
+                options: ["القَمَر", "الشَّمْس", "الكِتَاب"],
+                answer: 1,
+                hint: "اللام الشمسية تُكتب ولا تُنطق والحرف بعدها مشدد."
+            },
+            {
+                q: "ما جمع كلمة (قَلَم)؟",
+                options: ["قَلَمَان", "أَقْلَام", "قُلُوم"],
+                answer: 1,
+                hint: "جمع التكسير لكلمة قلم هو أقلام."
+            },
+            {
+                q: "اختر الكلمة المنتهية بتاء مربوطة صحيحة:",
+                options: ["مَدْرَسَت", "مَدْرَسَة", "مَدْرَسَه"],
+                answer: 1,
+                hint: "التاء المربوطة تُنطق هاءً عند الوقف وتاءً عند الوصل وتُكتب بنقطتين (ـة / ة)."
+            },
+            {
+                q: "ما نوع المد في كلمة (عُصْفُور)؟",
+                options: ["مد بالألف", "مد بالياء", "مد بالواو"],
+                answer: 2,
+                hint: "الحرف الممدود (فُ) مضموم وجاء بعده حرف الواو."
+            },
+            {
+                q: "ما ضد (عكس) كلمة (سَرِيع)؟",
+                options: ["بَطِيء", "نَشِيط", "قَوِيّ"],
+                answer: 0,
+                hint: "عكس السرعة هو البطء."
+            },
+            {
+                q: "أكمل الجملة بالفعل المناسب: (..... التلميذُ الدرسَ صباحاً).",
+                options: ["كَتَبَتْ", "كَتَبَ", "يَكْتُبُونَ"],
+                answer: 1,
+                hint: "الفاعل (التلميذ) مفرد مذكر، فيناسبه الفعل (كَتَبَ)."
+            },
+            {
+                q: "أيٌّ من الكلمات التالية تحتوي على تنوين فتح صحيح؟",
+                options: ["كِتَابًا", "كِتَابَن", "كِتَابٌ"],
+                answer: 0,
+                hint: "تنوين الفتح يضاف له ألف زائدة في أغلب الكلمات (كِتَابًا)."
+            },
+            {
+                q: "ما علامة الترقيم المناسبة في نهاية: (ما أجملَ الربيعَ ....)",
+                options: ["؟", "!", "."],
+                answer: 1,
+                hint: "هذا أسلوب تعجب، ونضع في نهايته علامة التعجب (!)."
+            },
+            {
+                q: "كلمة (يَلْعَبُ) تُصنَّف في أقسام الكلام على أنها:",
+                options: ["اسم", "فعل", "حرف"],
+                answer: 1,
+                hint: "تدل على حدث مقترن بزمن، فهي فعل مضارع."
+            },
+            {
+                q: "ما مثنى كلمة (طَالِب)؟",
+                options: ["طُلَّاب", "طَالِبَان", "طَالِبَة"],
+                answer: 1,
+                hint: "المثنى يدل على اثنين بزيادة ألف ونون (طالبان)."
+            },
+            {
+                q: "أيٌّ من الكلمات التالية تحتوي على همزة وصل؟",
+                options: ["أَحْمَد", "اسْتَمَعَ", "إِبْرَاهِيم"],
+                answer: 1,
+                hint: "همزة الوصل تُكتب ألفاً بدون همزة فوقها أو تحتها (ا)."
+            },
+            {
+                q: "اختر الحرف المناسب لإكمال الجملة: (ذَهَبَ مُحَمَّدٌ ..... المَدْرَسَةِ).",
+                options: ["إِلَى", "عَنْ", "مِنْ"],
+                answer: 0,
+                hint: "حرف الجر الذي يدل على الوجهة هو (إلى)."
+            }
+        ];
+
+        // --- إعدادات اللوحة (6x6 = 36 مربع) ---
+        const BOARD_SIZE = 6;
+        const TOTAL_CELLS = 36;
+
+        // مواقع السلالم (من الأسفل إلى الأعلى)
+        const LADDERS = {
+            3: 15,
+            8: 20,
+            14: 26,
+            21: 33
+        };
+
+        // مواقع الثعابين (من الرأس في الأعلى إلى الذيل في الأسفل)
+        const SNAKES = {
+            17: 5,
+            24: 11,
+            31: 19,
+            35: 22
+        };
+
+        // --- متغيرات حالة اللعبة ---
+        let players = {
+            1: { name: "", avatar: "🚀", pos: 1, score: 0, streak: 0, isAI: false },
+            2: { name: "الذكاء الاصطناعي", avatar: "🤖", pos: 1, score: 0, streak: 0, isAI: true }
+        };
+        let currentPlayer = 1;
+        let isRolling = false;
+        let soundEnabled = true;
+        let usedQuestions = [];
+        let pendingAction = null;
+
+        // --- حساب إحداثيات كل مربع على الشبكة (مسار متعرج من الأسفل للأعلى) ---
+        function getCellGridPosition(cellNum) {
+            const zeroIdx = cellNum - 1;
+            const rowFromBottom = Math.floor(zeroIdx / BOARD_SIZE);
+            const rowFromTop = BOARD_SIZE - 1 - rowFromBottom;
+            let col = zeroIdx % BOARD_SIZE;
+            // في الصفوف الزوجية من الأسفل (0, 2, 4) نبدأ من اليمين لليسار (بما أن الصفحة RTL)
+            // وفي الصفوف الفردية (1, 3, 5) نعكس الاتجاه ليكون المسار متعرجاً متصلاً
+            if (rowFromBottom % 2 === 1) {
+                col = BOARD_SIZE - 1 - col;
+            }
+            return { row: rowFromTop, col: col };
+        }
+
+        // الحصول على مركز المربع كنسبة مئوية (لتحديد موقع البيدق في RTL)
+        function getCellCenterPercent(cellNum) {
+            const { row, col } = getCellGridPosition(cellNum);
+            const cellPercent = 100 / BOARD_SIZE;
+            // في RTL العمود 0 هو أقصى اليمين (right: 0)، لذا left يكون (BOARD_SIZE - 1 - col + 0.5) * cellPercent
+            const xPercent = (BOARD_SIZE - 1 - col + 0.5) * cellPercent;
+            const yPercent = (row + 0.5) * cellPercent;
+            return { x: xPercent, y: yPercent };
+        }
+
+        // --- بناء لوحة اللعب ورسم السلالم والثعابين بدقة ---
+        function buildBoard() {
+            const grid = document.getElementById('board-grid');
+            grid.innerHTML = '';
+
+            // إنشاء مصفوفة 6x6 لترتيب المربعات بصرياً
+            const matrix = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(0));
+            for (let num = 1; num <= TOTAL_CELLS; num++) {
+                const { row, col } = getCellGridPosition(num);
+                matrix[row][col] = num;
+            }
+
+            const cellColors = [
+                'bg-blue-50/70', 'bg-amber-50/70', 'bg-emerald-50/70', 
+                'bg-purple-50/70', 'bg-rose-50/70', 'bg-cyan-50/70'
+            ];
+
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    const num = matrix[r][c];
+                    const cellDiv = document.createElement('div');
+                    const colorClass = cellColors[(r + c) % cellColors.length];
+                    cellDiv.className = `cell ${colorClass}`;
+
+                    let badgeHTML = '';
+                    if (num === 1) {
+                        badgeHTML = '<span class="text-[10px] sm:text-xs bg-blue-600 text-white px-1.5 py-0.5 rounded-md shadow-sm">البداية</span>';
+                    } else if (num === TOTAL_CELLS) {
+                        badgeHTML = '<span class="text-base sm:text-xl">🏆</span>';
+                    } else if (LADDERS[num]) {
+                        badgeHTML = `<span class="text-[10px] bg-emerald-100 text-emerald-800 px-1 rounded font-black border border-emerald-300">🪜 ${LADDERS[num]}</span>`;
+                    } else if (SNAKES[num]) {
+                        badgeHTML = `<span class="text-[10px] bg-rose-100 text-rose-800 px-1 rounded font-black border border-rose-300">🐍 ${SNAKES[num]}</span>`;
+                    }
+
+                    cellDiv.innerHTML = `
+                        <span class="self-start text-xs sm:text-sm text-slate-600 font-black px-1">${num}</span>
+                        <div class="mb-0.5">${badgeHTML}</div>
+                    `;
+                    grid.appendChild(cellDiv);
+                }
+            }
+
+            drawSnakesAndLadders();
+        }
+
+        // --- رسم السلالم والثعابين باستخدام SVG ---
+        function drawSnakesAndLadders() {
+            const svg = document.getElementById('svg-overlay');
+            svg.innerHTML = '';
+
+            const getSvgCoords = (cellNum) => {
+                const { x, y } = getCellCenterPercent(cellNum);
+                return { x: (x / 100) * 600, y: (y / 100) * 600 };
+            };
+
+            // 1. رسم السلالم
+            Object.entries(LADDERS).forEach(([startStr, end]) => {
+                const start = parseInt(startStr);
+                const p1 = getSvgCoords(start);
+                const p2 = getSvgCoords(end);
+
+                const dx = p2.x - p1.x;
+                const dy = p2.y - p1.y;
+                const len = Math.hypot(dx, dy);
+                const nx = (-dy / len) * 12;
+                const ny = (dx / len) * 12;
+
+                // قائما السلم
+                const rail1 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                rail1.setAttribute('x1', p1.x + nx);
+                rail1.setAttribute('y1', p1.y + ny);
+                rail1.setAttribute('x2', p2.x + nx);
+                rail1.setAttribute('y2', p2.y + ny);
+                rail1.setAttribute('stroke', '#059669');
+                rail1.setAttribute('stroke-width', '5');
+                rail1.setAttribute('stroke-linecap', 'round');
+                svg.appendChild(rail1);
+
+                const rail2 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                rail2.setAttribute('x1', p1.x - nx);
+                rail2.setAttribute('y1', p1.y - ny);
+                rail2.setAttribute('x2', p2.x - nx);
+                rail2.setAttribute('y2', p2.y - ny);
+                rail2.setAttribute('stroke', '#059669');
+                rail2.setAttribute('stroke-width', '5');
+                rail2.setAttribute('stroke-linecap', 'round');
+                svg.appendChild(rail2);
+
+                // درجات السلم
+                const steps = Math.floor(len / 24);
+                for (let i = 1; i < steps; i++) {
+                    const t = i / steps;
+                    const rx = p1.x + dx * t;
+                    const ry = p1.y + dy * t;
+                    const rung = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    rung.setAttribute('x1', rx + nx);
+                    rung.setAttribute('y1', ry + ny);
+                    rung.setAttribute('x2', rx - nx);
+                    rung.setAttribute('y2', ry - ny);
+                    rung.setAttribute('stroke', '#10b981');
+                    rung.setAttribute('stroke-width', '4');
+                    rung.setAttribute('stroke-linecap', 'round');
+                    svg.appendChild(rung);
+                }
+            });
+
+            // 2. رسم الثعابين الملتوية
+            Object.entries(SNAKES).forEach(([headStr, tail]) => {
+                const head = parseInt(headStr);
+                const p1 = getSvgCoords(head);
+                const p2 = getSvgCoords(tail);
+
+                const midX = (p1.x + p2.x) / 2;
+                const midY = (p1.y + p2.y) / 2;
+                const ctrl1X = p1.x + (p2.y - p1.y) * 0.25;
+                const ctrl1Y = midY;
+                const ctrl2X = p2.x - (p2.y - p1.y) * 0.25;
+                const ctrl2Y = midY;
+
+                const pathData = `M ${p1.x} ${p1.y} C ${ctrl1X} ${ctrl1Y}, ${ctrl2X} ${ctrl2Y}, ${p2.x} ${p2.y}`;
+
+                // جسم الثعبان الخارجي
+                const bodyOuter = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                bodyOuter.setAttribute('d', pathData);
+                bodyOuter.setAttribute('fill', 'none');
+                bodyOuter.setAttribute('stroke', '#e11d48');
+                bodyOuter.setAttribute('stroke-width', '12');
+                bodyOuter.setAttribute('stroke-linecap', 'round');
+                bodyOuter.setAttribute('opacity', '0.85');
+                svg.appendChild(bodyOuter);
+
+                // نقشة الثعبان الداخلية
+                const bodyInner = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                bodyInner.setAttribute('d', pathData);
+                bodyInner.setAttribute('fill', 'none');
+                bodyInner.setAttribute('stroke', '#fda4af');
+                bodyInner.setAttribute('stroke-width', '4');
+                bodyInner.setAttribute('stroke-dasharray', '8 8');
+                bodyInner.setAttribute('stroke-linecap', 'round');
+                svg.appendChild(bodyInner);
+
+                // رأس الثعبان
+                const headCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                headCircle.setAttribute('cx', p1.x);
+                headCircle.setAttribute('cy', p1.y);
+                headCircle.setAttribute('r', '11');
+                headCircle.setAttribute('fill', '#be123c');
+                svg.appendChild(headCircle);
+
+                // عينا الثعبان
+                const eye1 = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                eye1.setAttribute('cx', p1.x - 4);
+                eye1.setAttribute('cy', p1.y - 2);
+                eye1.setAttribute('r', '2.5');
+                eye1.setAttribute('fill', '#ffffff');
+                svg.appendChild(eye1);
+
+                const eye2 = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                eye2.setAttribute('cx', p1.x + 4);
+                eye2.setAttribute('cy', p1.y - 2);
+                eye2.setAttribute('r', '2.5');
+                eye2.setAttribute('fill', '#ffffff');
+                svg.appendChild(eye2);
+            });
+        }
+
+        // --- نظام المؤثرات البصرية (القصاصات الورقية والإشعارات) ---
+        function triggerConfetti(count = 40) {
+            const colors = ['#f59e0b', '#10b981', '#3b82f6', '#ec4899', '#8b5cf6'];
+            for (let i = 0; i < count; i++) {
+                const conf = document.createElement('div');
+                conf.style.position = 'fixed';
+                conf.style.width = `${Math.random() * 10 + 6}px`;
+                conf.style.height = `${Math.random() * 10 + 6}px`;
+                conf.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                conf.style.left = `${Math.random() * 100}vw`;
+                conf.style.top = '-20px';
+                conf.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+                conf.style.zIndex = '9999';
+                conf.style.pointerEvents = 'none';
+                document.body.appendChild(conf);
+
+                const duration = Math.random() * 2000 + 1500;
+                const xMove = (Math.random() - 0.5) * 200;
+                conf.animate([
+                    { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
+                    { transform: `translate(${xMove}px, 100vh) rotate(${Math.random() * 720}deg)`, opacity: 0 }
+                ], { duration, easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' });
+
+                setTimeout(() => conf.remove(), duration);
+            }
+        }
+
+        function showBoardToast(text, bgClass = "bg-blue-600 text-white") {
+            const container = document.getElementById('board-toast-container');
+            const toast = document.createElement('div');
+            toast.className = `floating-toast px-5 py-2.5 rounded-2xl font-black text-base sm:text-lg shadow-2xl border-2 border-white whitespace-nowrap ${bgClass}`;
+            toast.innerHTML = text;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 1800);
+        }
+
+        // --- نظام الصوت باستخدام Tone.js ---
+        function playSound(type) {
+            if (!soundEnabled || typeof Tone === 'undefined') return;
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                const synth = new Tone.Synth().toDestination();
+                const now = Tone.now();
+                
+                if (type === 'dice') {
+                    synth.triggerAttackRelease("C5", "32n", now);
+                    synth.triggerAttackRelease("E5", "32n", now + 0.08);
+                } else if (type === 'step') {
+                    synth.triggerAttackRelease("G4", "32n", now);
+                } else if (type === 'correct') {
+                    synth.triggerAttackRelease("C5", "16n", now);
+                    synth.triggerAttackRelease("E5", "16n", now + 0.1);
+                    synth.triggerAttackRelease("G5", "8n", now + 0.2);
+                } else if (type === 'wrong') {
+                    synth.triggerAttackRelease("E3", "8n", now);
+                    synth.triggerAttackRelease("C3", "4n", now + 0.15);
+                } else if (type === 'ladder') {
+                    synth.triggerAttackRelease("C4", "16n", now);
+                    synth.triggerAttackRelease("E4", "16n", now + 0.1);
+                    synth.triggerAttackRelease("G4", "16n", now + 0.2);
+                    synth.triggerAttackRelease("C5", "8n", now + 0.3);
+                } else if (type === 'snake') {
+                    synth.triggerAttackRelease("G4", "16n", now);
+                    synth.triggerAttackRelease("E4", "16n", now + 0.1);
+                    synth.triggerAttackRelease("C4", "8n", now + 0.2);
+                } else if (type === 'win') {
+                    synth.triggerAttackRelease("C5", "16n", now);
+                    synth.triggerAttackRelease("E5", "16n", now + 0.12);
+                    synth.triggerAttackRelease("G5", "16n", now + 0.24);
+                    synth.triggerAttackRelease("C6", "4n", now + 0.36);
+                }
+            } catch (e) {
+                console.log("Audio fallback");
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const btn = document.getElementById('sound-toggle');
+            btn.innerHTML = soundEnabled 
+                ? '<i class="fas fa-volume-up"></i> الصوت مفعل' 
+                : '<i class="fas fa-volume-mute text-red-400"></i> الصوت مكتوم';
+        }
+
+        // --- اختيار الشخصية في شاشة البداية ---
+        function selectAvatar(emoji, btnElement) {
+            players[1].avatar = emoji;
+            document.querySelectorAll('.p1-avatar-btn').forEach(btn => {
+                btn.classList.remove('ring-2', 'ring-blue-600', 'bg-white', 'shadow-sm');
+                btn.classList.add('bg-white/60');
+            });
+            btnElement.classList.remove('bg-white/60');
+            btnElement.classList.add('ring-2', 'ring-blue-600', 'bg-white', 'shadow-sm');
+        }
+
+        // --- بدء اللعبة ---
+        function startGame() {
+            const p1Input = document.getElementById('p1-name-input');
+            const errorMsg = document.getElementById('name-error');
+            const name1 = p1Input.value.trim();
+
+            if (!name1) {
+                errorMsg.classList.remove('hidden');
+                p1Input.focus();
+                return;
+            }
+
+            errorMsg.classList.add('hidden');
+            players[1].name = name1;
+            players[1].pos = 1;
+            players[1].score = 0;
+            players[1].streak = 0;
+            
+            players[2].pos = 1;
+            players[2].score = 0;
+            players[2].streak = 0;
+            currentPlayer = 1;
+            isRolling = false;
+
+            // تحديث واجهة اللعب
+            document.getElementById('p1-name-display').textContent = players[1].name;
+            document.getElementById('p1-avatar-display').textContent = players[1].avatar;
+            document.getElementById('p1-token').textContent = players[1].avatar;
+
+            document.getElementById('p2-name-display').textContent = players[2].name;
+            document.getElementById('p2-avatar-display').textContent = players[2].avatar;
+            document.getElementById('p2-token').textContent = players[2].avatar;
+
+            document.getElementById('roll-btn').disabled = false;
+
+            // الانتقال لشاشة اللعب
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+
+            buildBoard();
+            updateTokenPosition(1);
+            updateTokenPosition(2);
+            updateTurnUI();
+        }
+
+        // --- تحديث واجهة الدور الحالي ---
+        function updateTurnUI() {
+            const p1Card = document.getElementById('p1-card');
+            const p2Card = document.getElementById('p2-card');
+            const p1Badge = document.getElementById('p1-turn-badge');
+            const p2Badge = document.getElementById('p2-turn-badge');
+            const statusMsg = document.getElementById('status-message');
+
+            if (currentPlayer === 1) {
+                p1Card.className = "bg-blue-50 p-3.5 rounded-2xl border-2 border-blue-500 shadow-md transition-all";
+                p2Card.className = "bg-slate-50 p-3.5 rounded-2xl border-2 border-slate-200 opacity-70 transition-all";
+                p1Badge.classList.remove('hidden');
+                p2Badge.classList.add('hidden');
+                statusMsg.textContent = `دورك يا (${players[1].name}) لرمي النرد!`;
+            } else {
+                p2Card.className = "bg-purple-50 p-3.5 rounded-2xl border-2 border-purple-500 shadow-md transition-all";
+                p1Card.className = "bg-slate-50 p-3.5 rounded-2xl border-2 border-slate-200 opacity-70 transition-all";
+                p2Badge.classList.remove('hidden');
+                p1Badge.classList.add('hidden');
+                statusMsg.textContent = `🤖 الذكاء الاصطناعي يفكر ويرمي النرد...`;
+            }
+        }
+
+        // --- تحديث موقع بيدق اللاعب ---
+        function updateTokenPosition(playerNum, withHop = false) {
+            const token = document.getElementById(`p${playerNum}-token`);
+            const pos = players[playerNum].pos;
+            const coords = getCellCenterPercent(pos);
+            
+            const offsetX = playerNum === 1 ? -1.8 : 1.8;
+            const offsetY = playerNum === 1 ? -1.2 : 1.2;
+
+            token.style.left = `${coords.x + offsetX}%`;
+            token.style.top = `${coords.y + offsetY}%`;
+            document.getElementById(`p${playerNum}-pos-display`).textContent = pos;
+
+            if (withHop) {
+                token.classList.remove('token-hopping');
+                void token.offsetWidth;
+                token.classList.add('token-hopping');
+            }
+        }
+
+        // --- رمي النرد ---
+        function handleRollDice() {
+            if (isRolling) return;
+            isRolling = true;
+
+            const rollBtn = document.getElementById('roll-btn');
+            const diceBox = document.getElementById('dice-box');
+            const statusMsg = document.getElementById('status-message');
+
+            rollBtn.disabled = true;
+            diceBox.classList.add('dice-rolling');
+            statusMsg.textContent = `(${players[currentPlayer].name}) يرمي النرد...`;
+            playSound('dice');
+
+            const diceIcons = [
+                'fa-dice-one', 'fa-dice-two', 'fa-dice-three',
+                'fa-dice-four', 'fa-dice-five', 'fa-dice-six'
+            ];
+
+            let counter = 0;
+            const interval = setInterval(() => {
+                const rand = Math.floor(Math.random() * 6);
+                diceBox.innerHTML = `<i class="fas ${diceIcons[rand]}"></i>`;
+                counter++;
+                if (counter > 8) {
+                    clearInterval(interval);
+                    diceBox.classList.remove('dice-rolling');
+                    const finalRoll = Math.floor(Math.random() * 6) + 1;
+                    diceBox.innerHTML = `<i class="fas ${diceIcons[finalRoll - 1]}"></i>`;
+                    processMove(finalRoll);
+                }
+            }, 60);
+        }
+
+        // --- معالجة الحركة بعد رمي النرد ---
+        function processMove(steps) {
+            const statusMsg = document.getElementById('status-message');
+            let targetPos = players[currentPlayer].pos + steps;
+            if (targetPos > TOTAL_CELLS) targetPos = TOTAL_CELLS;
+
+            statusMsg.textContent = `ظهر الرقم (${steps})! يتحرك (${players[currentPlayer].name}) إلى المربع ${targetPos}`;
+
+            let stepInterval = setInterval(() => {
+                if (players[currentPlayer].pos < targetPos) {
+                    players[currentPlayer].pos++;
+                    updateTokenPosition(currentPlayer, true);
+                    playSound('step');
+                } else {
+                    clearInterval(stepInterval);
+                    checkTileEvent(players[currentPlayer].pos);
+                }
+            }, 260);
+        }
+
+        // --- فحص الحدث في المربع ---
+        function checkTileEvent(pos) {
+            if (pos >= TOTAL_CELLS) {
+                playSound('win');
+                setTimeout(() => showWinScreen(currentPlayer), 700);
+                return;
+            }
+
+            // الوقوع على الثعبان: ينزل مباشرة للأسفل ثم يتابع اللعب
+            if (SNAKES[pos]) {
+                const bottomPos = SNAKES[pos];
+                const board = document.getElementById('board-container');
+                board.classList.remove('shake-effect');
+                void board.offsetWidth;
+                board.classList.add('shake-effect');
+
+                showBoardToast(`🐍 ثعبان! هبوط إلى ${bottomPos}`, "bg-rose-600 text-white");
+                document.getElementById('status-message').textContent = `🐍 ثعبان ينزل ${players[currentPlayer].name} إلى المربع ${bottomPos}!`;
+                playSound('snake');
+                
+                setTimeout(() => {
+                    players[currentPlayer].pos = bottomPos;
+                    updateTokenPosition(currentPlayer);
+                    setTimeout(switchTurnAndContinue, 900);
+                }, 750);
+                return;
+            }
+
+            // الوقوع على السلم: سؤال للصعود
+            if (LADDERS[pos]) {
+                showBoardToast(`🪜 فرصة سلم!`, "bg-emerald-600 text-white");
+                pendingAction = { type: 'ladder', from: pos, to: LADDERS[pos] };
+                setTimeout(() => showQuestionModal('ladder'), 500);
+                return;
+            }
+
+            // مربع عادي: سؤال لكسب النقاط
+            pendingAction = { type: 'normal', pos: pos };
+            showQuestionModal('normal');
+        }
+
+        // --- التبديل للدور التالي ومتابعة اللعب ---
+        function switchTurnAndContinue() {
+            currentPlayer = currentPlayer === 1 ? 2 : 1;
+            updateTurnUI();
+
+            if (players[currentPlayer].isAI) {
+                isRolling = false;
+                document.getElementById('roll-btn').disabled = true;
+                setTimeout(() => {
+                    handleRollDice();
+                }, 900);
+            } else {
+                isRolling = false;
+                document.getElementById('roll-btn').disabled = false;
+            }
+        }
+
+        // --- عرض نافذة السؤال اللغوي ---
+        function showQuestionModal(eventType) {
+            const modal = document.getElementById('question-modal');
+            const badge = document.getElementById('modal-badge');
+            const qText = document.getElementById('question-text');
+            const optionsContainer = document.getElementById('options-container');
+            const feedbackBox = document.getElementById('feedback-box');
+
+            feedbackBox.classList.add('hidden');
+            optionsContainer.innerHTML = '';
+
+            const pName = players[currentPlayer].name;
+            const isAI = players[currentPlayer].isAI;
+
+            if (eventType === 'ladder') {
+                badge.className = "inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-black mb-4 bg-emerald-100 text-emerald-700";
+                badge.innerHTML = `<span>🪜</span> <span>فرصة سلم لـ (${pName})! الإجابة الصحيحة تصعده إلى (${pendingAction.to})</span>`;
+            } else {
+                badge.className = "inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-black mb-4 bg-blue-100 text-blue-700";
+                badge.innerHTML = `<i class="fas fa-star text-yellow-500"></i> <span>سؤال لـ (${pName}) (+10 نقاط)</span>`;
+            }
+
+            if (usedQuestions.length >= linguisticQuestions.length) {
+                usedQuestions = [];
+            }
+            let availableIndices = linguisticQuestions
+                .map((_, idx) => idx)
+                .filter(idx => !usedQuestions.includes(idx));
+            
+            const randomIdx = availableIndices[Math.floor(Math.random() * availableIndices.length)];
+            usedQuestions.push(randomIdx);
+            const questionObj = linguisticQuestions[randomIdx];
+
+            qText.textContent = questionObj.q;
+
+            questionObj.options.forEach((optText, index) => {
+                const btn = document.createElement('button');
+                btn.className = "btn-option w-full text-right p-4 rounded-2xl border-2 border-slate-200 font-bold text-lg text-slate-700 flex items-center justify-between";
+                btn.innerHTML = `
+                    <span>${optText}</span>
+                    <span class="w-7 h-7 rounded-full bg-slate-100 text-slate-500 text-sm flex items-center justify-center font-black">${index + 1}</span>
+                `;
+                if (isAI) {
+                    btn.disabled = true;
+                } else {
+                    btn.onclick = () => handleAnswer(index === questionObj.answer, questionObj.hint, btn, questionObj.answer);
+                }
+                optionsContainer.appendChild(btn);
+            });
+
+            modal.classList.remove('hidden');
+
+            // إذا كان الدور للذكاء الاصطناعي
+            if (isAI) {
+                setTimeout(() => {
+                    const buttons = optionsContainer.querySelectorAll('button');
+                    const willAnswerCorrectly = Math.random() < 0.70;
+                    let chosenIndex;
+                    if (willAnswerCorrectly) {
+                        chosenIndex = questionObj.answer;
+                    } else {
+                        const wrongIndices = [0, 1, 2].filter(i => i !== questionObj.answer);
+                        chosenIndex = wrongIndices[Math.floor(Math.random() * wrongIndices.length)];
+                    }
+                    handleAnswer(chosenIndex === questionObj.answer, questionObj.hint, buttons[chosenIndex], questionObj.answer);
+                }, 1400);
+            }
+        }
+
+        // --- معالجة الإجابة على السؤال اللغوي ---
+        function handleAnswer(isCorrect, hint, selectedBtn, correctIndex) {
+            const optionsContainer = document.getElementById('options-container');
+            const buttons = optionsContainer.querySelectorAll('button');
+            const feedbackBox = document.getElementById('feedback-box');
+            const modal = document.getElementById('question-modal');
+
+            // تعطيل جميع الأزرار بعد الاختيار
+            buttons.forEach((b, idx) => {
+                b.disabled = true;
+                if (idx === correctIndex) {
+                    b.classList.remove('border-slate-200');
+                    b.classList.add('bg-emerald-100', 'border-emerald-500', 'text-emerald-900');
+                }
+            });
+
+            feedbackBox.classList.remove('hidden');
+
+            if (isCorrect) {
+                playSound('correct');
+                players[currentPlayer].streak++;
+                const bonus = players[currentPlayer].streak >= 2 ? 15 : 10;
+                players[currentPlayer].score += bonus;
+                document.getElementById(`p${currentPlayer}-score-display`).textContent = players[currentPlayer].score;
+
+                if (!players[currentPlayer].isAI) triggerConfetti(25);
+
+                feedbackBox.className = "p-4 rounded-2xl font-bold text-center text-base mt-4 bg-emerald-100 text-emerald-800 border-2 border-emerald-300";
+                feedbackBox.innerHTML = `<i class="fas fa-check-circle ml-1"></i> أحسنت! إجابة صحيحة (+${bonus} نقاط)`;
+
+                setTimeout(() => {
+                    modal.classList.add('hidden');
+                    if (pendingAction && pendingAction.type === 'ladder') {
+                        const topPos = pendingAction.to;
+                        playSound('ladder');
+                        showBoardToast(`🪜 صعود رائع إلى ${topPos}!`, "bg-emerald-600 text-white");
+                        players[currentPlayer].pos = topPos;
+                        updateTokenPosition(currentPlayer, true);
+
+                        if (topPos >= TOTAL_CELLS) {
+                            playSound('win');
+                            setTimeout(() => showWinScreen(currentPlayer), 700);
+                            return;
+                        }
+                    }
+                    setTimeout(switchTurnAndContinue, 500);
+                }, 1300);
+
+            } else {
+                playSound('wrong');
+                players[currentPlayer].streak = 0;
+                selectedBtn.classList.remove('border-slate-200');
+                selectedBtn.classList.add('bg-rose-100', 'border-rose-500', 'text-rose-900');
+
+                feedbackBox.className = "p-4 rounded-2xl font-bold text-center text-sm mt-4 bg-rose-100 text-rose-800 border-2 border-rose-300";
+                feedbackBox.innerHTML = `<i class="fas fa-times-circle ml-1"></i> إجابة غير صحيحة! <span class="block text-xs font-normal mt-1 text-rose-700">${hint}</span>`;
+
+                setTimeout(() => {
+                    modal.classList.add('hidden');
+                    setTimeout(switchTurnAndContinue, 400);
+                }, 2000);
+            }
+        }
+
+        // --- عرض شهادة التقدير أو نتيجة التحدي ---
+        function showWinScreen(winnerNum) {
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('win-screen').classList.remove('hidden');
+            
+            const heading = document.getElementById('win-heading-text');
+            const badge = document.getElementById('win-badge-text');
+            const subtitle = document.getElementById('win-subtitle-text');
+            const desc = document.getElementById('win-desc-text');
+            const iconBox = document.getElementById('win-icon-box');
+
+            if (winnerNum === 1) {
+                triggerConfetti(80);
+                iconBox.innerHTML = '<i class="fas fa-trophy"></i>';
+                badge.textContent = "شهادة تفوق لغوي";
+                heading.textContent = "مبارك الفوز على الذكاء الاصطناعي!";
+                subtitle.textContent = "تُمنح هذه الشهادة للطالب المبدع:";
+                desc.innerHTML = "لتفوقه وفوزه في تحدي <strong>السلم والثعبان اللغوية</strong>";
+                document.getElementById('cert-student-name').textContent = `${players[1].avatar} ${players[1].name}`;
+                document.getElementById('cert-score').textContent = players[1].score;
+            } else {
+                iconBox.innerHTML = '🤖';
+                badge.textContent = "نتيجة التحدي";
+                heading.textContent = "فاز الذكاء الاصطناعي هذه المرة!";
+                subtitle.textContent = "أداء رائع يا بطل:";
+                desc.innerHTML = `حصلت يا <strong>${players[1].name}</strong> على <strong>${players[1].score}</strong> نقطة، حاول مجدداً لتهزمه!`;
+                document.getElementById('cert-student-name').textContent = `${players[2].avatar} ${players[2].name}`;
+                document.getElementById('cert-score').textContent = players[2].score;
+            }
+        }
+
+        // --- إعادة تشغيل اللعبة ---
+        function resetGame() {
+            players[1].pos = 1;
+            players[1].score = 0;
+            players[1].streak = 0;
+            players[2].pos = 1;
+            players[2].score = 0;
+            players[2].streak = 0;
+            currentPlayer = 1;
+            isRolling = false;
+            usedQuestions = [];
+            
+            document.getElementById('p1-score-display').textContent = "0";
+            document.getElementById('p2-score-display').textContent = "0";
+            document.getElementById('roll-btn').disabled = false;
+            
+            document.getElementById('win-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('start-screen').classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
